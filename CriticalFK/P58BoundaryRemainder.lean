@@ -1,0 +1,114 @@
+import CriticalFK.P58BoundaryExponential
+import IGBlueprint.Lib.N76_1ScalarReadings
+
+noncomputable section
+open MeasureTheory ProbabilityTheory Set Filter Topology IGBlueprint
+open scoped ENNReal NNReal Classical
+
+namespace CriticalFK.P58.Boundary
+open S32
+
+lemma mass_increment_integrable (hA : S31.A2_BrownianSplitting)
+    {z : ℝ} {r : ℝ} {K : Set ℝ} {a : ℝ} (ha : Admissible z r K a)
+    {T : ℝ} (hT : a ≤ T) {f : C(ℝ, ℝ)} (hf : NonnegTest K f) :
+    Integrable (fun p : Fld (S01.diskWindow z r) × ℝ =>
+      f p.2 * incrementExponential a T p.1 p.2) ((S01.diskLaw z r).prod volume) ∧
+    (∫ h, mass f (incrementExponential a T) h ∂S01.diskLaw z r) = ∫ x, f x := by
+  let := diskLaw_probability z r
+  have hm := measurable_circle_fixed_time (S01.diskWindow z r)
+  have hi : Integrable (fun p : Fld (S01.diskWindow z r) × ℝ =>
+      f p.2 * incrementExponential a T p.1 p.2) ((S01.diskLaw z r).prod volume) := by
+    have hj : Measurable (fun p : Fld (S01.diskWindow z r) × ℝ =>
+        f p.2 * incrementExponential a T p.1 p.2) :=
+      (f.continuous.measurable.comp measurable_snd).mul
+        ((((hm T).sub (hm a)).const_mul criticalExponent).sub_const (T - a)).exp
+    apply (integrable_prod_iff' hj.aestronglyMeasurable).2
+    constructor
+    · exact ae_of_all _ fun x => by
+        by_cases hx : x ∈ K
+        · exact ((increment_exponential_law hA ha hT hx).1).const_mul (f x)
+        · simp only [test_eq_zero hf hx, zero_mul]
+          exact integrable_zero _ _ _
+    · have he : (fun x => ∫ h : Fld (S01.diskWindow z r),
+          ‖f x * incrementExponential a T h x‖ ∂S01.diskLaw z r) = f := by
+        funext x
+        have hn (h : Fld (S01.diskWindow z r)) :
+            0 ≤ f x * incrementExponential a T h x :=
+          mul_nonneg (hf.2 x) (Real.exp_pos _).le
+        simp only [Real.norm_eq_abs, abs_of_nonneg (hn _), integral_const_mul]
+        by_cases hx : x ∈ K
+        · rw [(increment_exponential_law hA ha hT hx).2, mul_one]
+        · simp only [test_eq_zero hf hx, zero_mul]
+      rw [he]
+      exact test_integrable ha.2.1 hf
+  refine ⟨hi, ?_⟩
+  change (∫ h, (∫ x, f x * incrementExponential a T h x) ∂S01.diskLaw z r) = _
+  rw [integral_integral_swap hi]
+  apply integral_congr_ae
+  exact ae_of_all _ fun x => by
+    dsimp only
+    rw [integral_const_mul]
+    by_cases hx : x ∈ K
+    · rw [(increment_exponential_law hA ha hT hx).2, mul_one]
+    · simp only [test_eq_zero hf hx, zero_mul]
+
+/-- The killed remainder has an exponentially decaying mean at each fixed δ>0. -/
+theorem subcriticalRemainder_of_splitting (hA : S31.A2_BrownianSplitting) :
+    S32.D4_SubcriticalRemainder := by
+  intro z r K a ha b hb δ hδ f hf
+  let := diskLaw_probability z r
+  let c := ∫ x, f x
+  let F : ℝ → Fld (S01.diskWindow z r) → ℝ := fun T h =>
+    mass f (fun h x => if aliveEvent b a T h x then
+      exponential (criticalExponent - δ) T h x * Real.exp (-2 * δ * deficit b h x T) else 0) h
+  have hn (T : ℝ) (h : Fld (S01.diskWindow z r)) : 0 ≤ F T h := by
+    apply integral_nonneg
+    intro x
+    apply mul_nonneg (hf.2 x)
+    dsimp only
+    split_ifs
+    · exact mul_nonneg (Real.exp_pos _).le (Real.exp_pos _).le
+    · exact le_rfl
+  have hbound : ∀ᶠ T : ℝ in atTop,
+      (∫ h, F T h ∂S01.diskLaw z r) ≤
+        Real.exp (criticalExponent * b + a - δ * b - δ ^ 2 * T / 2) * c := by
+    filter_upwards [eventually_ge_atTop a] with T hT
+    obtain ⟨hi, he⟩ := mass_increment_integrable hA ha hT hf
+    calc
+      (∫ h, F T h ∂S01.diskLaw z r) ≤
+          ∫ h, Real.exp (criticalExponent * b + a - δ * b - δ ^ 2 * T / 2) *
+            mass f (incrementExponential a T) h ∂S01.diskLaw z r := by
+        apply integral_mono_of_nonneg (ae_of_all _ (hn T))
+          (hi.integral_prod_left.const_mul _)
+        filter_upwards [hi.prod_right_ae] with h hh
+        change (∫ x, f x * (if aliveEvent b a T h x then exponential (criticalExponent - δ) T h x *
+          Real.exp (-2 * δ * deficit b h x T) else 0)) ≤ _
+        change _ ≤ Real.exp (criticalExponent * b + a - δ * b - δ ^ 2 * T / 2) *
+          (∫ x, f x * incrementExponential a T h x)
+        rw [← integral_const_mul]
+        apply integral_mono_of_nonneg (ae_of_all _ fun x => by
+          apply mul_nonneg (hf.2 x)
+          split_ifs
+          · exact mul_nonneg (Real.exp_pos _).le (Real.exp_pos _).le
+          · exact le_rfl) (hh.const_mul _)
+        exact ae_of_all _ fun x => by
+          simpa only [mul_left_comm] using
+            mul_le_mul_of_nonneg_left (killed_remainder_bound b δ a T h x hδ.1.le hT) (hf.2 x)
+      _ = _ := by rw [integral_const_mul, he]
+  have hl : Tendsto (fun T : ℝ =>
+      Real.exp (criticalExponent * b + a - δ * b - δ ^ 2 * T / 2) * c) atTop (𝓝 0) := by
+    have ht : Tendsto (fun T : ℝ => δ ^ 2 / 2 * T) atTop atTop :=
+      tendsto_id.const_mul_atTop (div_pos (sq_pos_of_pos hδ.1) (by norm_num))
+    have hh : Tendsto (fun T : ℝ => criticalExponent * b + a - δ * b - (δ ^ 2 / 2 * T))
+        atTop atBot := by
+      apply tendsto_atBot.2
+      intro d
+      filter_upwards [(tendsto_atTop.1 ht) (criticalExponent * b + a - δ * b - d)] with T hT
+      linarith
+    have he := Real.tendsto_exp_atBot.comp hh
+    have he' : Tendsto (fun T : ℝ => Real.exp (criticalExponent * b + a - δ * b - δ ^ 2 * T / 2))
+        atTop (𝓝 0) := by convert he using 1 <;> ext T <;> congr 1 <;> ring
+    simpa using he'.mul_const c
+  exact squeeze_zero' (Eventually.of_forall fun T => integral_nonneg (hn T)) hbound hl
+
+end CriticalFK.P58.Boundary

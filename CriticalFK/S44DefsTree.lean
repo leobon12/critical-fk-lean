@@ -1,0 +1,6 @@
+import CriticalFK.S44DefsLaunch
+import CriticalFK.S07DefsRecursiveLaws
+
+namespace CriticalFK.S44
+export S07 (descend recursiveStates treeStates recursiveTiling IsRecursiveCoupling recursiveCoupling tilingLaw treeBranch jumpNode jumpBranch nodeLength ancestorJumpPast TreeMarkedLaw RecursiveProxy CountableContinuation CountableContinuation.ae_branchInField CountableContinuation.fixed_list nodeSample NodeGeometry NodeField LoopsSurvive)
+end CriticalFK.S44

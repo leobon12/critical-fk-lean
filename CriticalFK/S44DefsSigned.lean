@@ -1,0 +1,5 @@
+import CriticalFK.S07DefsSigned
+
+namespace CriticalFK.S44
+export S07 (CompletedSide LabelRule exploredSet revealedLayer chordField signedRecord GoodMarks signedExplorationFamily signedExploration StartsTour SignedExplorationSpec cutLaw cutMix SplitLaw signedSample branchInField CriticalReadoutMeasurable labelRule_revealed revealed_trace geometry_eq steady_signed)
+end CriticalFK.S44

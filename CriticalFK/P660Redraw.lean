@@ -1,0 +1,60 @@
+import CriticalFK.S48DefsFan
+import CriticalFK.P189Borel
+import CriticalFK.P142Measurable
+import Mathlib.Probability.Kernel.CondDistrib
+
+/-! P660: the conditional law of the tree sample given disk and target (own copy of three lemmas of P652Redraw, which does not compile). -/
+noncomputable section
+open Set MeasureTheory ProbabilityTheory
+open scoped ENNReal NNReal Classical
+namespace CriticalFK.P660
+open S48
+
+lemma standard_loopDisk : StandardBorelSpace LoopDisk := by
+  have := P189.finite_standard (X := ℂ)
+  have : StandardBorelSpace S04.StripField := LQGMetric.standardBorelSpace_distOn _
+  have : PolishSpace ST3.LoopCollection := ST3.collection_polish
+  exact inferInstanceAs (StandardBorelSpace
+    (((S04.StripField × FiniteMeasure ℂ × FiniteMeasure ℂ) × ℂ) × ST3.LoopCollection))
+
+variable {Ω : Type} [MeasurableSpace Ω] {T : TreeSpace Ω}
+
+lemma measurable_ask (hT : IsDiskTree T) : Measurable (ask T) :=
+  hT.2.1.prodMk ((P142.measurable_side .left 0).comp hT.2.2.1)
+
+/-- A redraw retains the disk and target on almost every relevant fibre. -/
+theorem redraw_fibre (hT : IsDiskTree T) {κ : Kernel (LoopDisk × ℝ) Ω}
+    (hκ : IsRedraw T κ) :
+    ∀ᵐ q ∂T.law.map (ask T), ∀ᵐ ω ∂κ q, ask T ω = q := by
+  have := standard_loopDisk
+  let := upgradeStandardBorel LoopDisk
+  have : IsProbabilityMeasure T.law := hT.1
+  have : IsMarkovKernel κ := hκ.1
+  have hm := measurable_ask hT
+  have he : MeasurableSet {p : (LoopDisk × ℝ) × Ω | ask T p.2 = p.1} :=
+    measurableSet_eq_fun (hm.comp measurable_snd) measurable_fst
+  have : IsProbabilityMeasure (T.law.map (ask T)) :=
+    (Measure.isProbabilityMeasure_map_iff (measurable_ask hT).aemeasurable).2 hT.1
+  refine Measure.ae_ae_of_ae_compProd (p := fun p => ask T p.2 = p.1) ?_
+  rw [← hκ.2]
+  exact (ae_map_iff (hm.prodMk measurable_id).aemeasurable he).2
+    (Filter.Eventually.of_forall fun _ => rfl)
+
+/-- Null exceptional samples remain null after almost every redraw. -/
+theorem redraw_ae (hT : IsDiskTree T) {κ : Kernel (LoopDisk × ℝ) Ω}
+    (hκ : IsRedraw T κ) {P : Ω → Prop} (hP : ∀ᵐ ω ∂T.law, P ω) :
+    ∀ᵐ q ∂T.law.map (ask T), ∀ᵐ ω ∂κ q, P ω := by
+  have : IsProbabilityMeasure T.law := hT.1
+  have : IsMarkovKernel κ := hκ.1
+  have : IsProbabilityMeasure (T.law.map (ask T)) :=
+    (Measure.isProbabilityMeasure_map_iff (measurable_ask hT).aemeasurable).2 hT.1
+  refine Measure.ae_ae_of_ae_compProd (p := fun p => P p.2) ?_
+  rw [← hκ.2]
+  have hs : (T.law.map (fun ω => (ask T ω, ω))).map Prod.snd = T.law := by
+    rw [Measure.map_map measurable_snd ((measurable_ask hT).prodMk (measurable_id' : Measurable fun ω : Ω => ω))]
+    exact Measure.map_id
+  rw [← hs] at hP
+  exact ae_of_ae_map measurable_snd.aemeasurable hP
+
+end CriticalFK.P660
+#print axioms CriticalFK.P660.redraw_ae

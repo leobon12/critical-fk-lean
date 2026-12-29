@@ -1,0 +1,191 @@
+import CriticalFK.P25Exist
+
+/-! P460: the identity of the tree of level lines (`P25.Typed.id`), weighted by an event of its first line. So
+the field and the first line of the tree are the field and its level line. -/
+set_option autoImplicit false
+noncomputable section
+open MeasureTheory ProbabilityTheory Set Filter Topology Metric TopologicalSpace IGBlueprint
+open scoped ENNReal Classical
+namespace CriticalFK.P460
+open CriticalFK.P25 CriticalFK.P25.Tr
+variable {T : Tr} {B : ℝ} (Φ : HTest)
+
+/-- One splitting step has mean zero, with a weight which reads the first curve only. -/
+theorem wstep (h : T.Ok B) {g : Curve → ℂ} (hg : Measurable g) (hg1 : ∀ c, ‖g c‖ ≤ 1) {A : Finset Nd}
+    {μ : Nd} (h0 : μ ≠ []) (hμ : μ ∉ A) (ht : Tr.tl (A : Set Nd) μ) :
+    ∫ ω, g (ω []) * (Complex.exp (∑' ν, Function.update (T.term Φ A ω) μ 0 ν) *
+      (Complex.exp (∑' i : Ix, T.E Φ (i :: μ) ω) - Complex.exp (T.E Φ μ ω))) ∂T.P = 0 := by
+  have hP := h.prob
+  have hm1 : Measurable fun ω => ∑' ν, Function.update (T.term Φ A ω) μ 0 ν := by
+    refine Measurable.tsum fun ν => ?_
+    by_cases hν : ν = μ
+    · subst hν; simp only [Function.update_self]; exact measurable_const
+    · simp only [Function.update_of_ne hν]; exact h.mterm Φ A ν
+  have hm2 : Measurable fun ω => ∑' i : Ix, T.E Φ (i :: μ) ω := Measurable.tsum fun i => h.mE Φ _
+  refine h.resample μ (Integrable.of_bound (C := 1 * 2) ((hg.comp (measurable_pi_apply [])).mul
+    ((Complex.measurable_exp.comp hm1).mul
+    ((Complex.measurable_exp.comp hm2).sub (Complex.measurable_exp.comp (h.mE Φ μ))))
+      ).aestronglyMeasurable (ae_of_all _ fun ω => ?_)) fun ω => ?_
+  · rw [norm_mul]
+    refine mul_le_mul (hg1 _) ?_ (norm_nonneg _) zero_le_one
+    rw [norm_mul]
+    have h1 := norm_exp_le (Tr.update_re Φ h (A : Set Nd) μ ω)
+    have h2 := norm_exp_le (re_tsum_nonpos fun i : Ix => h.E_re Φ (i :: μ) ω)
+    have h3 := norm_exp_le (h.E_re Φ μ ω)
+    calc _ ≤ 1 * (1 + 1) := mul_le_mul h1 ((norm_sub_le _ _).trans (add_le_add h2 h3))
+          (norm_nonneg _) zero_le_one
+      _ = 2 := by norm_num
+  · have e1 : ∀ c, (∑' ν, Function.update (T.term Φ A (Function.update ω μ c)) μ 0 ν) =
+        ∑' ν, Function.update (T.term Φ A ω) μ 0 ν := fun c => tsum_congr fun ν => by
+      by_cases hν : ν = μ
+      · subst hν; simp only [Function.update_self]
+      · simp only [Function.update_of_ne hν]
+        unfold term
+        by_cases hc : tl (A : Set Nd) ν ∧ ν ∉ (A : Set Nd)
+        · rw [ite_eq_left hc, ite_eq_left hc]
+          obtain ⟨h1, h2⟩ := upd (T := T) (A := (A : Set Nd)) (μ := μ) (by exact_mod_cast hμ) ω c hc.1
+          unfold E; rw [h1]; simp only [h2]
+        · rw [ite_eq_right hc, ite_eq_right hc]
+    have e2 := fun c => upd (T := T) (A := (A : Set Nd)) (μ := μ) (by exact_mod_cast hμ) ω c ht
+    have e3 : ∀ c, T.E Φ μ (Function.update ω μ c) = T.E Φ μ ω := fun c => by
+      unfold E; rw [(e2 c).1]; simp only [(e2 c).2]
+    have e0 : ∀ c, Function.update ω μ c [] = ω [] := fun c => Function.update_of_ne (Ne.symm h0) _ _
+    simp only [e0, e1, e3]
+    rw [integral_const_mul]
+    refine mul_eq_zero_of_right _ ?_
+    rw [integral_const_mul]
+    refine mul_eq_zero_of_right _ ?_
+    by_cases hex : ω ∈ T.ex μ
+    · have e4 : ∀ c, (∑' i : Ix, T.E Φ (i :: μ) (Function.update ω μ c)) =
+          ∑' i, if c ∈ (T.S μ).ok i then ee (T.ch μ ω ∘ (T.S μ).kid i c) ((T.S μ).lr i) Φ else 0 :=
+        fun c => tsum_congr fun i => by
+          rw [kids Φ μ _ ((e2 c).2.2 hex), (e2 c).1, Function.update_self]
+      simp only [e4]
+      have hid := split_id (h μ) (h.gd μ ω) Φ
+      have hint : Integrable (fun c => Complex.exp (∑' i, if c ∈ (T.S μ).ok i then
+          ee (T.ch μ ω ∘ (T.S μ).kid i c) ((T.S μ).lr i) Φ else 0)) (T.S μ).law := by
+        by_contra hn
+        rw [integral_undef hn] at hid
+        exact Complex.exp_ne_zero _ hid.symm
+      have := (h μ).prob
+      rw [integral_sub hint (integrable_const _), hid, integral_const, probReal_univ, one_smul]
+      unfold E
+      rw [ite_eq_left hex, sub_self]
+    · have e4 : ∀ c, (∑' i : Ix, T.E Φ (i :: μ) (Function.update ω μ c)) = 0 := fun c => by
+        rw [← tsum_zero (α := ℂ) (β := Ix)]
+        exact tsum_congr fun i => kids_zero Φ μ _ (fun hh => hex ((e2 c).2.1 hh)) i
+      have e5 : T.E Φ μ ω = 0 := ite_eq_right hex
+      simp only [e4, e5, sub_self, integral_zero]
+
+
+variable {g : Curve → ℂ}
+
+theorem w_int (h : T.Ok B) (hg : Measurable g) (hg1 : ∀ c, ‖g c‖ ≤ 1) (A : Set Nd) :
+    Integrable (fun ω => g (ω []) * Complex.exp (∑' ν, T.term Φ A ω ν)) T.P := by
+  have hP := h.prob
+  refine Integrable.of_bound (C := 1 * 1) ((hg.comp (measurable_pi_apply [])).mul
+    (Complex.measurable_exp.comp (Measurable.tsum fun ν => h.mterm Φ A ν))).aestronglyMeasurable
+    (ae_of_all _ fun ω => ?_)
+  rw [norm_mul]
+  exact mul_le_mul (hg1 _) (norm_exp_le (re_tsum_nonpos fun ν => h.term_re Φ A ν ω)) (norm_nonneg _)
+    zero_le_one
+
+/-- Finitely many splittings after the first one. -/
+theorem w_fin (h : T.Ok B) (hg : Measurable g) (hg1 : ∀ c, ‖g c‖ ≤ 1) (A : Finset Nd) (hA : [] ∈ A) :
+    ∫ ω, g (ω []) * Complex.exp (∑' ν, T.term Φ A ω ν) ∂T.P =
+      ∫ ω, g (ω []) * Complex.exp (∑' ν, T.term Φ {[]} ω ν) ∂T.P := by
+  have hP := h.prob
+  revert hA
+  refine Finset.induction_on_max_value (f := (List.length : Nd → ℕ)) A (fun h => by simp at h) ?_
+  clear A
+  intro μ A hμ hlen ih hA
+  by_cases h0 : μ = []
+  · subst h0
+    have : A = ∅ := Finset.eq_empty_of_forall_notMem fun κ hκ => by
+      have := hlen κ hκ
+      have : κ = [] := List.length_eq_zero_iff.1 (Nat.le_zero.1 this)
+      exact hμ (this ▸ hκ)
+    subst this
+    simp
+  have hA' : [] ∈ A := (Finset.mem_insert.1 hA).resolve_left (Ne.symm h0)
+  rw [← ih hA', Finset.coe_insert]
+  by_cases ht : tl (A : Set Nd) μ
+  · have hinj : Function.Injective fun i : Ix => i :: μ := fun i j e => (List.cons.inj e).1
+    have hsum : ∀ᵐ ω ∂T.P, HasSum (T.term Φ (insert μ (A : Set Nd)) ω)
+        ((∑' ν, Function.update (T.term Φ A ω) μ 0 ν) + ∑' i : Ix, T.E Φ (i :: μ) ω) ∧
+        ∑' ν, T.term Φ A ω ν = (∑' ν, Function.update (T.term Φ A ω) μ 0 ν) + T.E Φ μ ω := by
+      filter_upwards [(h.fin_id Φ A).1, h.ae_val] with ω hs hv
+      have h3 := hs.hasSum.update μ 0
+      have h4 := (hasSum_extend_zero (a := ∑' i : Ix, T.E Φ (i :: μ) ω) hinj).2
+        (h.kid_summable Φ μ (hv μ)).hasSum
+      refine ⟨?_, ?_⟩
+      · rw [term_insert Φ hμ hlen ht ω]; exact h3.summable.hasSum.add h4
+      · rw [h3.tsum_eq]
+        have : T.term Φ A ω μ = T.E Φ μ ω := ite_eq_left ⟨ht, by exact_mod_cast hμ⟩
+        rw [this]; ring
+    rw [← sub_eq_zero, ← integral_sub (w_int Φ h hg hg1 _) (w_int Φ h hg hg1 _),
+      ← wstep Φ h hg hg1 h0 hμ ht]
+    refine integral_congr_ae ?_
+    filter_upwards [hsum] with ω hω
+    simp only [hω.1.tsum_eq, hω.2, Complex.exp_add]; ring
+  · simp only [term_same Φ hlen ht]
+
+/-- All splittings after the first one. -/
+theorem w_lim (h : T.Ok B) (hg : Measurable g) (hg1 : ∀ c, ‖g c‖ ≤ 1) {N : Set Nd} (hN : [] ∈ N)
+    (hfull : ∀ᵐ ω ∂T.P, volume (H \ T.rg N ω) = 0) :
+    ∫ ω, g (ω []) * Complex.exp (∑' ν, T.term Φ N ω ν) ∂T.P =
+      ∫ ω, g (ω []) * Complex.exp (∑' ν, T.term Φ {[]} ω ν) ∂T.P := by
+  have hP := h.prob
+  obtain ⟨A, hm, hAN, hA⟩ := exists_exh N
+  have h1 := tendsto_integral_of_dominated_convergence (μ := T.P)
+    (F := fun n ω => g (ω []) * Complex.exp (∑' ν, T.term Φ (A n) ω ν))
+    (f := fun ω => g (ω []) * Complex.exp (∑' ν, T.term Φ N ω ν)) (fun _ => (1 * 1 : ℝ))
+    (fun n => (w_int Φ h hg hg1 _).aestronglyMeasurable) (integrable_const _)
+    (fun n => ae_of_all _ fun ω => by
+      rw [norm_mul]
+      exact mul_le_mul (hg1 _) (norm_exp_le (re_tsum_nonpos fun ν => h.term_re Φ _ ν ω))
+        (norm_nonneg _) zero_le_one)
+    (by filter_upwards [hfull] with ω hω
+        exact ((Complex.continuous_exp.tendsto _).comp (h.lim Φ hω hm hAN hA)).const_mul _)
+  refine tendsto_nhds_unique h1 (tendsto_const_nhds.congr' ?_)
+  obtain ⟨n, hn⟩ := hA [] hN
+  filter_upwards [eventually_ge_atTop n] with k hk
+  exact (w_fin Φ h hg hg1 (A k) (hm hk hn)).symm
+
+/-- The character after the first splitting. -/
+theorem w_root (h : T.Ok B) : ∀ᵐ ω ∂T.P, Complex.exp (∑' ν, T.term Φ {[]} ω ν) =
+    gc ((T.S []).reg (ω [])) ((T.S []).M (ω [])) Φ := by
+  filter_upwards [h.ae_val] with ω hv
+  have hinj : Function.Injective fun i : Ix => i :: ([] : Nd) := fun i j e => (List.cons.inj e).1
+  have e1 : T.term Φ {[]} ω = Function.extend (fun i : Ix => i :: ([] : Nd)) (fun i => T.E Φ [i] ω) 0 := by
+    have h1 := term_insert (T := T) Φ (A := ∅) (μ := []) (by simp) (by simp) trivial ω
+    simp only [Finset.coe_empty, insert_empty_eq] at h1
+    rw [h1]
+    have h2 : Function.update (T.term Φ ∅ ω) [] 0 = 0 := by
+      funext ν
+      by_cases hν : ν = []
+      · subst hν; simp
+      · rw [Function.update_of_ne hν]
+        rcases ν with _ | ⟨i, ν⟩
+        · exact absurd rfl hν
+        · exact ite_eq_right fun hh => hh.1.2
+    rw [h2, zero_add]
+  obtain ⟨t, ht, he⟩ := split_sum (h []) gd_id (hv []) Φ
+  have e2 : HasSum (T.term Φ {[]} ω) t := by
+    rw [e1]
+    refine (hasSum_extend_zero hinj).2 ?_
+    refine ht.congr_fun fun i => ?_
+    exact kids Φ [] ω (mem_univ _) i
+  rw [e2.tsum_eq, he]
+  have hR : (T.S []).reg (ω []) ⊆ H := (h []).reg_H _
+  have e3 : localCoord id '' (T.S []).reg (ω []) = (T.S []).reg (ω []) := image_id' _
+  rw [e3]
+  unfold gc
+  congr 3
+  refine congrArg _ (setIntegral_congr_fun ?_ fun z hz => ?_)
+  · exact (isOpen_iUnion fun i => isOpen_iUnion fun _ => ((h []).gd i _).V_open).measurableSet
+  · have : iv id z = z := gd_id.iv_coord (hR hz)
+    show (T.S []).M _ (iv id z) * _ = _
+    rw [this]
+
+end CriticalFK.P460

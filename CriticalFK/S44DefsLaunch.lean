@@ -1,0 +1,6 @@
+import CriticalFK.S44DefsSigned
+import CriticalFK.S07DefsContinuations
+
+namespace CriticalFK.S44
+export S07 (initialLaunch inheritedConstant childLaunch postLaunch LaunchEquations launchFamily continuationLaw familyPaths familyLaw childPaths cutLabel sideLabel ForkContinuation NoCommonChildAfter CompatibleLists)
+end CriticalFK.S44
